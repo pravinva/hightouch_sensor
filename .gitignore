@@ -19,34 +19,33 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
 
 # Virtual environments
 venv/
-env/
 ENV/
+env/
 
-# IDEs
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Databricks
+.databricks/
+
+# Jupyter
+.ipynb_checkpoints/
 
 # Testing
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Databricks
-.databricks/
-.bundle/
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-*.temp
-.cache/
+# Scratch files
+scripts/scratch/

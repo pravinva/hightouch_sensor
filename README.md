@@ -438,26 +438,52 @@ databricks jobs run-now YOUR_JOB_ID --profile YOUR_PROFILE
 
 ```
 .
-├── src/hightouch_databricks_plugin/
+├── README.md                    # This file
+├── databricks.yml               # DAB configuration
+├── setup.py                     # Package configuration
+├── requirements.txt             # Python dependencies
+├── requirements-dev.txt         # Development dependencies
+├── .gitignore                   # Git ignore rules
+│
+├── src/hightouch_databricks_plugin/    # Plugin source code
 │   ├── __init__.py              # Package exports
 │   ├── client.py                # API client with retry logic
 │   ├── sensor.py                # Deferrable sensor
 │   ├── functions.py             # Helper functions
 │   └── exceptions.py            # Custom exceptions
-├── tasks/                       # Workflow task notebooks
+│
+├── tasks/                       # Databricks workflow task notebooks
 │   ├── 01_process_data.py
 │   ├── 02_trigger_hightouch_sync.py
 │   ├── 03_wait_for_sync.py
 │   └── 04_get_results.py
-├── tests/
+│
+├── tests/                       # Unit tests
 │   └── test_hightouch_plugin.py
-├── dist/                        # Built wheel
-├── databricks.yml               # DAB configuration
-├── setup.py                     # Package configuration
-├── README.md                    # This file
-├── AIRFLOW_MIGRATION.md         # Migration guide
-├── METHODOLOGY.md               # Design philosophy
-└── FINAL_SUMMARY.md             # Implementation status
+│
+├── docs/                        # Documentation
+│   ├── AIRFLOW_MIGRATION.md     # Airflow migration guide
+│   ├── METHODOLOGY.md           # Design philosophy
+│   ├── MIGRATION_GUIDE.md       # General migration patterns
+│   ├── FINAL_SUMMARY.md         # Implementation status
+│   ├── MIGRATION_DOCUMENTATION_SUMMARY.md  # Documentation checklist
+│   └── archive/                 # Historical documentation
+│
+├── notebooks/                   # Example notebooks
+│   ├── setup_test_data.py
+│   └── test_hightouch_sync.py
+│
+├── examples/                    # Code examples
+│
+├── setup/                       # Setup scripts and SQL
+│   ├── create_hightouch_schemas.py
+│   └── setup_data.sql
+│
+├── scripts/                     # Utility scripts
+│   └── scratch/                 # Development scratch files (gitignored)
+│
+├── dist/                        # Built wheel files
+└── build/                       # Build artifacts
 ```
 
 ---
