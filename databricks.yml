@@ -1,0 +1,147 @@
+# Databricks Asset Bundle configuration for Hightouch Plugin
+bundle:
+  name: hightouch-databricks-plugin
+
+workspace:
+  host: https://e2-demo-field-eng.cloud.databricks.com
+  root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+  file_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}/files
+
+# Variables
+variables:
+  warehouse_id:
+    description: SQL Warehouse ID for Databricks SQL tasks
+    default: "01370556fad60fda"  # TPCDS_L
+
+# Sync configuration - files to upload to workspace
+sync:
+  include:
+    - tasks
+    - notebooks
+    - dist
+
+resources:
+  jobs:
+    # ========================================================================
+    # Job 1: Data Activation Workflow (Complete Example)
+    # ========================================================================
+    data_activation_workflow:
+      name: "[Hightouch] Data Activation: Process → Sync → Monitor"
+      description: |
+        Complete workflow demonstrating Hightouch integration:
+        1. Process data in Databricks
+        2. Trigger Hightouch sync
+        3. Wait for sync completion (deferrable)
+        4. Get and display results
+
+      schedule:
+        quartz_cron_expression: "0 0 0 * * ?"  # Daily at midnight (Quartz format: sec min hour day month weekday)
+        timezone_id: "America/Los_Angeles"
+        pause_status: PAUSED  # Start paused - run manually
+
+      parameters:
+        - name: sync_id
+          default: "YOUR_SYNC_ID_HERE"
+        - name: full_resync
+          default: "false"
+
+      tasks:
+        # Task 1: Process Data
+        - task_key: process_data
+          notebook_task:
+            notebook_path: ${workspace.file_path}/tasks/01_process_data.py
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "i3.xlarge"
+            num_workers: 0
+            data_security_mode: "SINGLE_USER"
+            spark_conf:
+              "spark.databricks.cluster.profile": "singleNode"
+              "spark.master": "local[*]"
+            custom_tags:
+              ResourceClass: "SingleNode"
+
+        # Task 2: Trigger Hightouch Sync
+        - task_key: trigger_sync
+          depends_on:
+            - task_key: process_data
+          notebook_task:
+            notebook_path: ${workspace.file_path}/tasks/02_trigger_hightouch_sync.py
+            base_parameters:
+              sync_id: "{{job.parameters.sync_id}}"
+              full_resync: "{{job.parameters.full_resync}}"
+          libraries:
+            - whl: ${workspace.file_path}/dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "i3.xlarge"
+            num_workers: 0
+            data_security_mode: "SINGLE_USER"
+            spark_conf:
+              "spark.databricks.cluster.profile": "singleNode"
+              "spark.master": "local[*]"
+            custom_tags:
+              ResourceClass: "SingleNode"
+
+        # Task 3: Wait for Sync Completion
+        - task_key: wait_for_sync
+          depends_on:
+            - task_key: trigger_sync
+          notebook_task:
+            notebook_path: ${workspace.file_path}/tasks/03_wait_for_sync.py
+          libraries:
+            - whl: ${workspace.file_path}/dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "i3.xlarge"
+            num_workers: 0
+            data_security_mode: "SINGLE_USER"
+            spark_conf:
+              "spark.databricks.cluster.profile": "singleNode"
+              "spark.master": "local[*]"
+            custom_tags:
+              ResourceClass: "SingleNode"
+
+        # Task 4: Get Results
+        - task_key: get_results
+          depends_on:
+            - task_key: wait_for_sync
+          notebook_task:
+            notebook_path: ${workspace.file_path}/tasks/04_get_results.py
+          libraries:
+            - whl: ${workspace.file_path}/dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "i3.xlarge"
+            num_workers: 0
+            data_security_mode: "SINGLE_USER"
+            spark_conf:
+              "spark.databricks.cluster.profile": "singleNode"
+              "spark.master": "local[*]"
+            custom_tags:
+              ResourceClass: "SingleNode"
+
+      max_concurrent_runs: 1
+      timeout_seconds: 7200  # 2 hours
+
+    # ========================================================================
+    # Job 2: Setup Test Data (One-time)
+    # ========================================================================
+    setup_test_data:
+      name: "[Hightouch] Setup Test Data"
+      description: "One-time job to create sample customer data in hightouch.demo catalog"
+
+      tasks:
+        - task_key: create_test_data
+          notebook_task:
+            notebook_path: ${workspace.file_path}/notebooks/setup_test_data.py
+          new_cluster:
+            spark_version: "15.4.x-scala2.12"
+            node_type_id: "i3.xlarge"
+            num_workers: 0
+            data_security_mode: "SINGLE_USER"
+            spark_conf:
+              "spark.databricks.cluster.profile": "singleNode"
+              "spark.master": "local[*]"
+            custom_tags:
+              ResourceClass: "SingleNode"

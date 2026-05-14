@@ -1,0 +1,136 @@
+{
+  "job_id": 51327366278345,
+  "new_settings": {
+    "name": "[Hightouch] Data Activation: Process → Sync → Monitor",
+    "description": "Complete workflow demonstrating Hightouch integration:\n1. Process data in Databricks\n2. Trigger Hightouch sync\n3. Wait for sync completion (deferrable)\n4. Get and display results",
+    "schedule": {
+      "quartz_cron_expression": "0 0 0 * * ?",
+      "timezone_id": "America/Los_Angeles",
+      "pause_status": "PAUSED"
+    },
+    "parameters": [
+      {
+        "name": "sync_id",
+        "default": ""
+      },
+      {
+        "name": "full_resync",
+        "default": "false"
+      }
+    ],
+    "tasks": [
+      {
+        "task_key": "process_data",
+        "notebook_task": {
+          "notebook_path": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/tasks/01_process_data"
+        },
+        "new_cluster": {
+          "spark_version": "15.4.x-scala2.12",
+          "node_type_id": "i3.xlarge",
+          "num_workers": 0,
+          "data_security_mode": "SINGLE_USER",
+          "spark_conf": {
+            "spark.databricks.cluster.profile": "singleNode",
+            "spark.master": "local[*]"
+          },
+          "custom_tags": {
+            "ResourceClass": "SingleNode"
+          }
+        }
+      },
+      {
+        "task_key": "trigger_sync",
+        "depends_on": [
+          {
+            "task_key": "process_data"
+          }
+        ],
+        "notebook_task": {
+          "notebook_path": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/tasks/02_trigger_hightouch_sync",
+          "base_parameters": {
+            "sync_id": "{{job.parameters.sync_id}}",
+            "full_resync": "{{job.parameters.full_resync}}"
+          }
+        },
+        "libraries": [
+          {
+            "whl": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl"
+          }
+        ],
+        "new_cluster": {
+          "spark_version": "15.4.x-scala2.12",
+          "node_type_id": "i3.xlarge",
+          "num_workers": 0,
+          "data_security_mode": "SINGLE_USER",
+          "spark_conf": {
+            "spark.databricks.cluster.profile": "singleNode",
+            "spark.master": "local[*]"
+          },
+          "custom_tags": {
+            "ResourceClass": "SingleNode"
+          }
+        }
+      },
+      {
+        "task_key": "wait_for_sync",
+        "depends_on": [
+          {
+            "task_key": "trigger_sync"
+          }
+        ],
+        "notebook_task": {
+          "notebook_path": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/tasks/03_wait_for_sync"
+        },
+        "libraries": [
+          {
+            "whl": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl"
+          }
+        ],
+        "new_cluster": {
+          "spark_version": "15.4.x-scala2.12",
+          "node_type_id": "i3.xlarge",
+          "num_workers": 0,
+          "data_security_mode": "SINGLE_USER",
+          "spark_conf": {
+            "spark.databricks.cluster.profile": "singleNode",
+            "spark.master": "local[*]"
+          },
+          "custom_tags": {
+            "ResourceClass": "SingleNode"
+          }
+        }
+      },
+      {
+        "task_key": "get_results",
+        "depends_on": [
+          {
+            "task_key": "wait_for_sync"
+          }
+        ],
+        "notebook_task": {
+          "notebook_path": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/tasks/04_get_results"
+        },
+        "libraries": [
+          {
+            "whl": "/Workspace/Users/pravin.varma@databricks.com/.bundle/hightouch-databricks-plugin/default/files/dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl"
+          }
+        ],
+        "new_cluster": {
+          "spark_version": "15.4.x-scala2.12",
+          "node_type_id": "i3.xlarge",
+          "num_workers": 0,
+          "data_security_mode": "SINGLE_USER",
+          "spark_conf": {
+            "spark.databricks.cluster.profile": "singleNode",
+            "spark.master": "local[*]"
+          },
+          "custom_tags": {
+            "ResourceClass": "SingleNode"
+          }
+        }
+      }
+    ],
+    "max_concurrent_runs": 1,
+    "timeout_seconds": 7200
+  }
+}
