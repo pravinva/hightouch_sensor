@@ -1,6 +1,7 @@
 # Databricks Asset Bundle configuration for Hightouch Plugin
 bundle:
   name: hightouch-databricks-plugin
+  engine: direct
 
 workspace:
   host: https://e2-demo-field-eng.cloud.databricks.com
@@ -145,3 +146,52 @@ resources:
               "spark.master": "local[*]"
             custom_tags:
               ResourceClass: "SingleNode"
+
+    # ========================================================================
+    # Job 3: Hackathon-native Python Operator sensor flow
+    # ========================================================================
+    hightouch_sync_completion_sensor:
+      name: "[Hackathon] Hightouch Sync Completion Sensor"
+      description: "Trigger Hightouch sync and monitor completion with deferrable Python Operator sensor."
+      parameters:
+        - name: conn_id
+          default: "hightouch"
+        - name: sync_id
+          default: "2771312"
+        - name: full_resync
+          default: "false"
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - databricks-sdk>=0.20.0
+              - requests>=2.31.0
+              - ./dist/hightouch_databricks_plugin-1.0.0-py3-none-any.whl
+      tasks:
+        - task_key: trigger_sync
+          environment_key: default
+          python_operator_task:
+            main: hightouch_databricks_plugin.trigger_hightouch_sync
+            parameters:
+              - name: conn_id
+                value: "{{job.parameters.conn_id}}"
+              - name: sync_id
+                value: "{{job.parameters.sync_id}}"
+              - name: full_resync
+                value: "{{job.parameters.full_resync}}"
+        - task_key: wait_for_sync
+          depends_on:
+            - task_key: trigger_sync
+          environment_key: default
+          python_operator_task:
+            main: hightouch_databricks_plugin.HightouchSyncSensor
+            parameters:
+              - name: conn_id
+                value: "{{job.parameters.conn_id}}"
+              - name: sync_id
+                value: "{{job.parameters.sync_id}}"
+              - name: sync_request_id
+                value: "{{tasks.trigger_sync.values.sync_request_id}}"
+              - name: polling_interval
+                value: "30"

@@ -94,8 +94,10 @@ for attempt in range(1, max_attempts + 1):
 
     try:
         result = sensor.poll()
+        result_status = getattr(result, "status", None)
+        is_completed = (result is True) or (result_status == "completed")
 
-        if result is True:
+        if is_completed:
             print("✅ Sync completed successfully!")
             print(f"   Total time: {attempt * polling_interval} seconds")
             break

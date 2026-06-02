@@ -63,29 +63,18 @@ class HightouchClient:
         Returns:
             API key string or None if not found.
         """
-        # Try loading from Unity Catalog secrets via dbutils (Databricks notebooks)
+        # Try Databricks runtime dbutils first (works in notebook and python_operator_task)
         try:
-            # In Databricks notebooks, dbutils is available in the global namespace
-            import sys
-            if 'dbutils' in dir():
-                # dbutils is in local scope (unusual but possible)
-                return eval('dbutils.secrets.get(scope="hightouch", key="api_key")')
+            from databricks.sdk.runtime import dbutils as runtime_dbutils  # type: ignore
+
+            return runtime_dbutils.secrets.get(scope="hightouch", key="api_key")
         except Exception:
             pass
 
-        # Try accessing via globals()
-        try:
-            import __main__
-            if hasattr(__main__, '__builtins__'):
-                builtins = __main__.__builtins__
-                if isinstance(builtins, dict) and 'dbutils' in builtins:
-                    return builtins['dbutils'].secrets.get(scope="hightouch", key="api_key")
-        except Exception:
-            pass
-
-        # Try IPython approach (notebooks)
+        # Fallback: Try IPython user namespace in notebooks
         try:
             from IPython import get_ipython
+
             ipython = get_ipython()
             if ipython and 'dbutils' in ipython.user_ns:
                 return ipython.user_ns['dbutils'].secrets.get(scope="hightouch", key="api_key")

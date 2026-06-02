@@ -9,12 +9,26 @@ from typing import Optional
 
 from .client import HightouchClient
 
+try:
+    from databricks.sdk.runtime import dbutils  # type: ignore
+except Exception:
+    dbutils = None
+
+
+def _set_task_value(key: str, value: str) -> None:
+    if dbutils is None:
+        return
+    try:
+        dbutils.jobs.taskValues.set(key=key, value=value)
+    except Exception:
+        pass
+
 
 def trigger_hightouch_sync(
     conn_id: str,
     sync_id: str,
     full_resync: bool = False,
-    api_key: Optional[str] = None,
+    api_key: str = "",
 ) -> str:
     """Trigger a Hightouch sync and return the sync request ID.
 
@@ -54,15 +68,17 @@ def trigger_hightouch_sync(
         )
         print(f"Started sync request: {sync_request_id}")
     """
-    client = HightouchClient(api_key=api_key, conn_id=conn_id)
+    client = HightouchClient(api_key=api_key or None, conn_id=conn_id)
     sync_request_id = client.trigger_sync(sync_id=sync_id, full_resync=full_resync)
+    _set_task_value("sync_request_id", sync_request_id)
+    _set_task_value("sync_id", str(sync_id))
     return sync_request_id
 
 
 def get_hightouch_sync_status(
     conn_id: str,
     sync_id: str,
-    api_key: Optional[str] = None,
+    api_key: str = "",
 ) -> str:
     """Get the current status and metrics of a Hightouch sync's latest run.
 
@@ -101,7 +117,7 @@ def get_hightouch_sync_status(
         print(f"Sync status: {status['status']}")
         print(f"Rows added: {status['rows_added']}")
     """
-    client = HightouchClient(api_key=api_key, conn_id=conn_id)
+    client = HightouchClient(api_key=api_key or None, conn_id=conn_id)
     latest_request = client.get_latest_sync_request(sync_id=sync_id)
 
     result = {
@@ -120,7 +136,7 @@ def get_hightouch_sync_result(
     conn_id: str,
     sync_id: str,
     sync_request_id: str,
-    api_key: Optional[str] = None,
+    api_key: str = "",
 ) -> str:
     """Get detailed results for a specific Hightouch sync run.
 
@@ -175,7 +191,7 @@ def get_hightouch_sync_result(
         print(f"Completion: {result['completion_ratio']:.0%}")
         print(f"Error rows: {result['error_rows']}")
     """
-    client = HightouchClient(api_key=api_key, conn_id=conn_id)
+    client = HightouchClient(api_key=api_key or None, conn_id=conn_id)
     sync_request = client.get_sync_request(sync_id=sync_id, sync_request_id=sync_request_id)
 
     result = {

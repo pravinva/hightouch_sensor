@@ -1,73 +1,64 @@
-"""Hightouch Sync Sensor for Databricks Workflows."""
+"""Hightouch Sync Sensor for Databricks Python Operator tasks."""
 
+import datetime
 import logging
-from typing import Optional
 
 from .client import HightouchClient
 from .exceptions import HightouchSyncError
 
-# Note: In production, import from databricks.sdk.core.sensor
-# For development/testing, we define a base Sensor interface
 try:
-    from databricks.sdk.core.sensor import Sensor  # type: ignore
+    from python_operator_task import Sensor, SensorResult  # type: ignore
 except ImportError:
-    # Fallback for development/testing
     class Sensor:
-        """Base Sensor interface for development."""
+        """Fallback Sensor interface for development."""
 
-        def poll(self) -> bool:
-            """Poll for task completion.
-
-            Returns:
-                True if complete (success), False if still running (defer)
-
-            Raises:
-                Exception on terminal failure states
-            """
+        def poll(self):
             raise NotImplementedError
+
+    class SensorResult:
+        """Fallback SensorResult for development."""
+
+        @staticmethod
+        def completed():
+            return True
+
+        @staticmethod
+        def deferred(duration):  # noqa: ARG004
+            return False
 
 
 logger = logging.getLogger(__name__)
 
 
 class HightouchSyncSensor(Sensor):
-    """Databricks Lakeflow sensor for monitoring Hightouch sync completion.
+    """Databricks Python Operator sensor for monitoring Hightouch sync completion.
 
     Polls a Hightouch sync request until it reaches a terminal state.
     Implements deferrable execution pattern - releases compute while waiting.
 
     Terminal States:
-        - success: Returns True (sync completed successfully)
-        - warning: Returns True with logged warning (partial success - some rows failed)
+        - success: Returns completed() (sync completed successfully)
+        - warning: Returns completed() with logged warning (partial success)
         - failed: Raises HightouchSyncError (sync failed permanently)
         - cancelled: Raises HightouchSyncError (sync was cancelled)
 
-    Transient States (returns False to defer):
+    Transient States (returns deferred(...)):
         - queued: Sync is queued, not started yet
         - running: Sync is actively running
         - interrupted: Sync was interrupted, will resume
 
-    Example:
-        # In Databricks Workflow YAML:
-        tasks:
-          - task_key: trigger_sync
-            python_task:
-              python_function: trigger_hightouch_sync
-              parameters:
-                conn_id: "hightouch"
-                sync_id: "123456"
-
-          - task_key: wait_for_sync
-            depends_on:
-              - task_key: trigger_sync
-            sensor_task:
-              python_sensor:
-                python_class: HightouchSyncSensor
-                parameters:
-                  conn_id: "hightouch"
-                  sync_id: "123456"
-                  sync_request_id: "{{tasks.trigger_sync.values.sync_request_id}}"
-              polling_interval: 30s
+    Example (python_operator_task):
+        python_operator_task:
+          main: hightouch_databricks_plugin.HightouchSyncSensor
+          parameters:
+            - name: conn_id
+              value: "hightouch"
+            - name: sync_id
+              value: "123456"
+            - name: sync_request_id
+              value: "{{tasks.trigger_sync.values.sync_request_id}}"
+            - name: polling_interval
+              value: "30"
     """
 
     def __init__(
@@ -75,7 +66,7 @@ class HightouchSyncSensor(Sensor):
         conn_id: str,
         sync_id: str,
         sync_request_id: str,
-        api_key: Optional[str] = None,
+        api_key: str = "",
         polling_interval: int = 30,
     ):
         """Initialize Hightouch Sync Sensor.
@@ -93,19 +84,19 @@ class HightouchSyncSensor(Sensor):
         self.polling_interval = polling_interval
 
         # Initialize Hightouch client
-        self.client = HightouchClient(api_key=api_key, conn_id=conn_id)
+        self.client = HightouchClient(api_key=api_key or None, conn_id=conn_id)
 
         logger.info(
             f"HightouchSyncSensor initialized: sync_id={sync_id}, "
             f"sync_request_id={sync_request_id}, polling_interval={polling_interval}s"
         )
 
-    def poll(self) -> bool:
+    def poll(self):
         """Poll Hightouch sync request status.
 
         Returns:
-            True: Sync completed successfully or with warnings (release sensor)
-            False: Sync still running (defer execution, release compute)
+            SensorResult.completed(): Sync completed successfully or with warnings
+            SensorResult.deferred(): Sync still running (defer execution)
 
         Raises:
             HightouchSyncError: On terminal failure states (failed, cancelled)
@@ -125,7 +116,7 @@ class HightouchSyncSensor(Sensor):
                 f"Hightouch sync completed successfully: "
                 f"added={rows_added}, updated={rows_updated}, removed={rows_removed}"
             )
-            return True
+            return SensorResult.completed()
 
         # Warning - partial success (some rows failed but sync completed)
         # Treat as success but surface warning in logs
@@ -138,7 +129,7 @@ class HightouchSyncSensor(Sensor):
                 f"added={rows_added}, updated={rows_updated}, errors={error_rows}. "
                 f"Some rows failed but sync completed. Check Hightouch UI for error details."
             )
-            return True
+            return SensorResult.completed()
 
         # Failed - terminal failure state
         if status == "failed":
@@ -161,8 +152,12 @@ class HightouchSyncSensor(Sensor):
         if status in ["queued", "running", "interrupted"]:
             completion_ratio = sync_request.get("completion_ratio", 0)
             logger.info(f"Hightouch sync in progress: status={status}, completion={completion_ratio:.0%}")
-            return False
+            return SensorResult.deferred(
+                duration=datetime.timedelta(seconds=self.polling_interval)
+            )
 
         # Unknown status - log warning and defer (treat as transient)
         logger.warning(f"Unknown Hightouch sync status: {status}. Treating as transient state.")
-        return False
+        return SensorResult.deferred(
+            duration=datetime.timedelta(seconds=self.polling_interval)
+        )
